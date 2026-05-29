@@ -541,34 +541,32 @@ async function loadFile(file) {
   if (state.objectURL) { URL.revokeObjectURL(state.objectURL); state.objectURL = null; }
   if (state.rafId !== null) { cancelAnimationFrame(state.rafId); state.rafId = null; }
 
-  // Decode for waveform only — use callback form for max Safari compat
-  ensureCtx();
-  const ab = await file.arrayBuffer();
-  const audioBuf = await new Promise((res, rej) => {
-    state.audioCtx.decodeAudioData(ab, res, rej);
-  }).catch(err => { alert('Could not decode audio: ' + err); return null; });
-  if (!audioBuf) return;
-
-  state.buffer   = audioBuf;
-  state.duration = audioBuf.duration;
   state.filename = file.name;
+  state.buffer   = null;
 
-  // Build audio element — direct playback, no Web Audio routing
+  // ── Step 1: Set up audio element immediately from blob URL ──
+  // This works on iOS without any arrayBuffer/decode step
   const url = URL.createObjectURL(file);
   const el  = new Audio();
   el.preload = 'auto';
   el.src     = url;
   el.volume  = parseFloat($('volSlider').value);
-  el.playbackRate = state.speed;
-  el.preservesPitch      = state.pitchLock;
+  el.playbackRate         = state.speed;
+  el.preservesPitch       = state.pitchLock;
   el.webkitPreservesPitch = state.pitchLock;
 
-  // Wait until Safari has enough data
-  await new Promise((res, rej) => {
-    if (el.readyState >= 2) { res(); return; }
-    el.addEventListener('canplay', res, { once: true });
-    el.addEventListener('error',   () => rej(new Error('Audio load error')), { once: true });
+  // Wait for iOS to read enough to know the duration
+  await new Promise((res) => {
+    if (el.readyState >= 1) { res(); return; }
+    el.addEventListener('loadedmetadata', res, { once: true });
+    el.addEventListener('error', res, { once: true }); // continue even on error
   });
+
+  state.duration = el.duration || 0;
+  state.el        = el;
+  state.objectURL = url;
+  state.loop      = { active: false, a: null, b: null };
+  state.bmCounter = 1;
 
   el.addEventListener('ended', () => {
     $('playBtn').textContent = '▶';
@@ -576,26 +574,51 @@ async function loadFile(file) {
     renderPlayhead(0); renderTimecode(0);
   });
 
-  state.el        = el;
-  state.objectURL = url;
-  state.loop      = { active: false, a: null, b: null };
-  state.bmCounter = 1;
-
+  // Show player UI right away — don't wait for waveform
   $('loopToggle').classList.remove('active');
   $('emptyState').style.display = 'none';
   $('playerUI').style.display   = 'block';
 
   const fi = $('fileInfo');
-  fi.textContent = `${file.name}  ·  ${fmt(audioBuf.duration)}  ·  ${(file.size/1024/1024).toFixed(1)} MB`;
+  fi.textContent = `${file.name}  ·  ${fmt(state.duration)}  ·  ${(file.size/1024/1024).toFixed(1)} MB`;
   fi.classList.add('visible');
 
   loadBookmarksFromStorage();
 
+  // Draw ruler now (no waveform yet)
   requestAnimationFrame(() => {
-    drawWaveform(audioBuf); drawRuler();
+    drawRuler();
     updateLoopUI(); renderBookmarks();
     renderPlayhead(0); renderTimecode(0);
   });
+
+  // ── Step 2: Decode waveform in the background ──
+  // Uses FileReader (more reliable on iOS than file.arrayBuffer())
+  try {
+    ensureCtx();
+    const ab = await new Promise((res, rej) => {
+      const reader = new FileReader();
+      reader.onload  = e => res(e.target.result);
+      reader.onerror = rej;
+      reader.readAsArrayBuffer(file);
+    });
+    const audioBuf = await new Promise((res, rej) => {
+      state.audioCtx.decodeAudioData(ab, res, rej);
+    });
+    // Only update if this is still the same file
+    if (state.filename === file.name && state.el === el) {
+      state.buffer   = audioBuf;
+      state.duration = audioBuf.duration;
+      requestAnimationFrame(() => {
+        drawWaveform(audioBuf); drawRuler();
+        updateLoopUI(); renderBookmarks();
+        renderPlayhead(currentTime()); renderTimecode(currentTime());
+      });
+    }
+  } catch(e) {
+    // Waveform decode failed — audio still plays fine, just no waveform
+    console.warn('Waveform decode failed:', e);
+  }
 }
 
 /* ── Play / Pause ── */
