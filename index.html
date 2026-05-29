@@ -333,7 +333,7 @@
   <header>
     <div class="logo">Lesson<span>Audio</span><span class="ver">2.1</span></div>
     <button class="file-btn" id="loadBtn">＋ Load Audio</button>
-    <input type="file" id="fileInput" accept="audio/*" />
+    <input type="file" id="fileInput" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac,.mp4,.m4v" />
   </header>
 
   <!-- REFERENCE PANEL -->
@@ -361,6 +361,9 @@
     <div class="icon">🎧</div>
     <p>Load an audio file to begin</p>
     <small>MP3 · WAV · OGG · M4A</small>
+    <small id="iosHint" style="color:#4b5563;font-size:10px;text-align:center;line-height:1.6;max-width:280px;display:none">
+      On iPad: tap Load Audio → Browse → On My iPad<br>or navigate to iCloud Drive / Downloads
+    </small>
   </div>
 
   <div id="playerUI" style="display:none">
@@ -467,6 +470,11 @@ const state = {
 };
 
 const $ = id => document.getElementById(id);
+
+// Show iOS file navigation hint
+if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
+  const h = $('iosHint'); if (h) h.style.display = 'block';
+}
 const waveCanvas  = $('waveCanvas');
 const rulerCanvas = $('rulerCanvas');
 const waveCtx     = waveCanvas.getContext('2d');
