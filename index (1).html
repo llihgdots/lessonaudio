@@ -1,0 +1,1463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>LessonAudio 2.2</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@600;700;800&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #0d0f14;
+      --surface: #161922;
+      --border:  #252a35;
+      --accent:  #00e5a0;
+      --accent2: #0096ff;
+      --loop:    rgba(0,229,160,0.15);
+      --loop-b:  rgba(0,229,160,0.7);
+      --bm:      #ff6b35;
+      --text:    #e8eaf0;
+      --muted:   #6b7280;
+      --danger:  #ff4757;
+      --r:       8px;
+    }
+
+    html, body {
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Mono', 'Courier New', monospace;
+      font-size: 13px;
+      -webkit-text-size-adjust: 100%;
+      overflow-x: hidden;
+    }
+
+    #app { max-width: 900px; margin: 0 auto; padding: 0 16px 40px; }
+
+    /* ── Header ── */
+    header {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding: 14px 0 12px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .logo {
+      font-family: 'Syne', system-ui, sans-serif;
+      font-size: 20px; font-weight: 800; letter-spacing: -0.5px;
+      margin-right: auto;
+    }
+    .logo span { color: var(--accent); }
+    .ver { font-size: 10px; color: #374151; margin-left: 4px; vertical-align: middle; }
+    .file-btn {
+      display: flex; align-items: center; gap: 6px;
+      padding: 9px 18px; border-radius: var(--r);
+      background: var(--accent); color: #000;
+      font-family: 'Syne', system-ui, sans-serif;
+      font-size: 13px; font-weight: 700;
+      cursor: pointer; border: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    .file-btn:active { opacity: .75; }
+    #fileInput, #refFileInput, #bmFileInput { display: none; }
+
+    /* ── File info ── */
+    #fileInfo {
+      font-size: 11px; color: var(--muted); padding: 4px 0 12px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: none;
+    }
+    #fileInfo.visible { display: block; }
+
+    /* ══ REFERENCE PANEL ══ */
+    #refPanel {
+      border: 1px solid var(--border); border-radius: var(--r);
+      background: var(--surface); margin-bottom: 16px; overflow: hidden;
+    }
+    #refHeader {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 14px; cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    #refToggleIcon { color: var(--muted); font-size: 11px; transition: transform .2s; flex-shrink: 0; }
+    #refToggleIcon.open { transform: rotate(90deg); }
+    .ref-title {
+      font-family: 'Syne', system-ui, sans-serif; font-size: 11px; font-weight: 700;
+      letter-spacing: 1px; text-transform: uppercase; color: var(--muted); flex: 1;
+    }
+    #refLoadBtn {
+      font-size: 11px; padding: 4px 12px;
+      border: 1px solid var(--border); border-radius: 4px;
+      background: none; color: var(--muted); cursor: pointer;
+      font-family: 'DM Mono', monospace;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      white-space: nowrap;
+    }
+    #refLoadBtn:active { border-color: var(--accent); color: var(--accent); }
+
+    #refBody { display: none; border-top: 1px solid var(--border); }
+    #refBody.open { display: block; }
+
+    #refTabs {
+      display: flex; overflow-x: auto; scrollbar-width: none;
+      border-bottom: 1px solid var(--border);
+    }
+    #refTabs::-webkit-scrollbar { display: none; }
+    .ref-tab {
+      display: flex; align-items: center; gap: 6px;
+      padding: 8px 14px; font-size: 11px; color: var(--muted);
+      cursor: pointer; border-right: 1px solid var(--border);
+      white-space: nowrap; flex-shrink: 0;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    .ref-tab.active { color: var(--accent); background: rgba(0,229,160,.05); }
+    .ref-tab-del { color: var(--muted); font-size: 16px; padding: 0 4px; line-height: 1; }
+
+    #refContent {
+      min-height: 100px; max-height: 360px;
+      overflow: auto; padding: 14px; -webkit-overflow-scrolling: touch;
+    }
+    #refContent img.zimg {
+      display: block; max-width: none; max-height: none;
+      border-radius: 4px; user-select: none; -webkit-user-drag: none;
+    }
+    .zstage { width: max-content; margin: 0 auto; }
+    .zstage.ztext { width: auto; margin: 0; }   /* text wraps to the panel width at every zoom level */
+    .ref-error { color: var(--danger); font-size: 12px; line-height: 1.6; padding: 24px 0; text-align: center; }
+
+    /* Panel gets taller + user-resizable once something is loaded */
+    #refContent.has-item { height: 360px; max-height: none; resize: vertical; }
+    #refContent.has-item { touch-action: pan-x pan-y; }   /* pinch is handled in JS, not by the browser */
+    #refContent.pannable { cursor: grab; }
+    #refContent.panning  { cursor: grabbing; user-select: none; }
+
+    /* Zoom toolbar */
+    #refToolbar {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      padding: 5px 10px; border-bottom: 1px solid var(--border);
+      touch-action: manipulation;
+    }
+    #refToolbar[hidden], #pdfNav[hidden] { display: none; }
+    .zbtn {
+      min-width: 28px; height: 24px; padding: 0 8px;
+      border: 1px solid var(--border); border-radius: 4px;
+      background: none; color: var(--muted); cursor: pointer;
+      font-family: 'DM Mono', monospace; font-size: 12px; line-height: 1;
+      transition: border-color .15s, color .15s;
+    }
+    .zbtn:hover { border-color: var(--accent); color: var(--accent); }
+    #zLabel { min-width: 44px; text-align: center; font-size: 11px; color: var(--text); }
+    #pdfNav { display: flex; align-items: center; gap: 6px; margin-left: 8px; padding-left: 10px; border-left: 1px solid var(--border); }
+    #pgInfo { font-size: 11px; color: var(--muted); min-width: 52px; text-align: center; }
+    #refToolbar .spacer { flex: 1; }
+
+    /* PDF pages */
+    .pdf-stage { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 0 auto; }
+    .pdf-page { position: relative; flex: none; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.45); }
+    .pdf-page canvas { display: block; width: 100%; height: 100%; }
+    #refContent pre {
+      white-space: pre-wrap; word-break: break-word;
+      font-family: 'DM Mono', 'Courier New', monospace;
+      font-size: 12px; line-height: 1.7; color: var(--text);
+      -webkit-user-select: text; user-select: text;
+    }
+    #refEmpty {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 8px; padding: 28px 0; color: #374151; pointer-events: none;
+    }
+    #refEmpty .re-icon { font-size: 26px; }
+    #refEmpty p { font-size: 11px; }
+
+    /* ── Empty state ── */
+    #emptyState {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 14px; padding: 60px 0; color: var(--muted);
+    }
+    #emptyState .icon { font-size: 48px; }
+    #emptyState p { font-size: 13px; }
+    #emptyState small { font-size: 11px; color: #4b5563; }
+
+    /* ── Waveform ── */
+    #trackWrap {
+      position: relative; height: 100px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--r); overflow: hidden;
+      cursor: crosshair; margin-bottom: 2px;
+      touch-action: none;
+    }
+    #waveCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #loopRegion {
+      position: absolute; top: 0; height: 100%;
+      background: var(--loop);
+      border-left: 2px solid var(--loop-b); border-right: 2px solid var(--loop-b);
+      pointer-events: none; display: none;
+    }
+    #playhead {
+      position: absolute; top: 0; width: 2px; height: 100%;
+      background: var(--accent2); box-shadow: 0 0 8px var(--accent2);
+      pointer-events: none; left: 0;
+    }
+    .bm-pin {
+      position: absolute; top: 0; width: 3px; height: 100%;
+      background: var(--bm); pointer-events: all; cursor: pointer;
+      touch-action: manipulation;
+    }
+    .bm-pin::after {
+      content: attr(data-label);
+      position: absolute; top: 4px; left: 4px;
+      font-size: 9px; color: var(--bm); white-space: nowrap; pointer-events: none;
+    }
+    .loop-handle {
+      position: absolute; top: 0; width: 18px; height: 100%;
+      cursor: ew-resize; z-index: 10; touch-action: none;
+    }
+    #handleA { left: 0; } #handleB { right: 0; }
+
+    /* ── Ruler ── */
+    #rulerWrap { height: 20px; margin-bottom: 10px; }
+    #rulerCanvas { width: 100%; height: 20px; display: block; }
+
+    /* ── Controls ── */
+    #controls {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .ctrl-btn {
+      display: flex; align-items: center; justify-content: center;
+      width: 42px; height: 42px; border: 1px solid var(--border);
+      border-radius: 50%; background: var(--surface); color: var(--text);
+      cursor: pointer; font-size: 15px; flex-shrink: 0;
+      -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+      transition: border-color .15s, color .15s;
+    }
+    .ctrl-btn:active { border-color: var(--accent); color: var(--accent); }
+    .ctrl-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(0,229,160,.08); }
+    #playBtn {
+      width: 52px; height: 52px; font-size: 22px;
+      border-color: var(--accent2); color: var(--accent2);
+    }
+    #playBtn:active { background: rgba(0,150,255,.15); }
+
+    #speedWrap { display: flex; align-items: center; gap: 5px; }
+    #speedWrap label { color: var(--muted); font-size: 11px; }
+    #speedSel {
+      background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 4px;
+      padding: 4px 6px; font-family: 'DM Mono', monospace; font-size: 12px;
+    }
+    #timecode { margin-left: auto; font-size: 14px; letter-spacing: 1px; white-space: nowrap; }
+    #timecode span { color: var(--muted); font-size: 11px; }
+
+    /* ── Volume ── */
+    #volWrap { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+    #volWrap label { font-size: 11px; color: var(--muted); }
+    #volSlider {
+      flex: 1; max-width: 220px; -webkit-appearance: none; appearance: none;
+      height: 4px; border-radius: 2px; background: var(--border); outline: none;
+    }
+    #volSlider::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 18px; height: 18px;
+      border-radius: 50%; background: var(--accent2);
+    }
+    #volVal { font-size: 11px; color: var(--muted); width: 32px; }
+
+    /* ── Panels ── */
+    #panels {
+      display: flex; flex-direction: column; gap: 0;
+      border: 1px solid var(--border); border-radius: var(--r); overflow: hidden;
+    }
+    @media (min-width: 600px) {
+      #panels { flex-direction: row; }
+      .panel + .panel { border-left: 1px solid var(--border); border-top: none; }
+    }
+    .panel { flex: 1; padding: 12px; }
+    .panel + .panel { border-top: 1px solid var(--border); }
+    .panel-title {
+      font-family: 'Syne', system-ui, sans-serif; font-size: 10px; font-weight: 700;
+      letter-spacing: 1px; text-transform: uppercase; color: var(--muted);
+      margin-bottom: 10px; display: flex; align-items: center; gap: 6px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .dot-green { background: var(--accent); }
+    .dot-orange { background: var(--bm); }
+
+    #loopInfo { display: flex; gap: 8px; margin-bottom: 8px; }
+    .loop-pt {
+      flex: 1; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 4px; padding: 6px 8px; text-align: center;
+    }
+    .loop-pt label { display: block; font-size: 9px; color: var(--muted); margin-bottom: 2px; }
+    .loop-pt .val { font-size: 13px; color: var(--accent); }
+    #loopBtns { display: flex; gap: 6px; }
+    .sm-btn {
+      flex: 1; padding: 7px 4px; border-radius: 4px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-family: 'DM Mono', monospace;
+      font-size: 11px; cursor: pointer; text-align: center;
+      -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+    }
+    .sm-btn:active { border-color: var(--accent); color: var(--accent); }
+    .sm-btn.danger:active { border-color: var(--danger); color: var(--danger); }
+
+    /* Bookmark panel */
+    #bmList { max-height: 110px; overflow-y: auto; margin-bottom: 8px; -webkit-overflow-scrolling: touch; }
+    .bm-item {
+      display: flex; align-items: center; gap: 8px; padding: 5px 0;
+      cursor: pointer; border-bottom: 1px solid var(--border);
+      touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+    }
+    .bm-item:last-child { border: none; }
+    .bm-color { width: 8px; height: 8px; border-radius: 2px; background: var(--bm); flex-shrink: 0; }
+    .bm-time { font-size: 12px; color: var(--accent2); width: 46px; flex-shrink: 0; }
+    .bm-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bm-del { color: var(--muted); font-size: 18px; padding: 0 6px; line-height: 1; touch-action: manipulation; }
+
+    /* Inline bookmark name input */
+    #bmAddRow {
+      display: none; gap: 6px; margin-bottom: 6px; align-items: center;
+    }
+    #bmAddRow.visible { display: flex; }
+    #bmNameInput {
+      flex: 1; background: var(--bg); border: 1px solid var(--accent);
+      border-radius: 4px; color: var(--text); font-family: 'DM Mono', monospace;
+      font-size: 12px; padding: 5px 8px; outline: none;
+      -webkit-user-select: text; user-select: text;
+    }
+    #bmConfirmBtn, #bmCancelBtn {
+      padding: 5px 10px; border-radius: 4px; border: 1px solid var(--border);
+      background: none; font-family: 'DM Mono', monospace; font-size: 11px;
+      cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+    }
+    #bmConfirmBtn { border-color: var(--accent); color: var(--accent); }
+    #bmCancelBtn  { color: var(--muted); }
+
+    #bmFooter { display: flex; gap: 6px; }
+    #addBmBtn {
+      flex: 1; padding: 7px; border: 1px dashed var(--border); border-radius: 4px;
+      background: none; color: var(--muted); font-family: 'DM Mono', monospace;
+      font-size: 11px; cursor: pointer;
+      -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+    }
+    #addBmBtn:active { border-color: var(--bm); color: var(--bm); }
+    .bm-io-btn {
+      padding: 7px 10px; border: 1px solid var(--border); border-radius: 4px;
+      background: none; color: var(--muted); font-family: 'DM Mono', monospace;
+      font-size: 11px; cursor: pointer; white-space: nowrap;
+      -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+    }
+    .bm-io-btn:active { border-color: var(--accent2); color: var(--accent2); }
+    #bmAutoSave { font-size: 9px; color: #374151; text-align: right; padding-top: 4px; min-height: 14px; }
+    #bmAutoSave.saved { color: var(--accent); }
+
+    /* ── Key hint (desktop only) ── */
+    #keyHint { margin-top: 14px; font-size: 10px; color: #374151; display: flex; flex-wrap: wrap; gap: 6px; }
+    .key { background: var(--surface); border: 1px solid var(--border); border-radius: 3px; padding: 2px 6px; color: var(--muted); }
+    @media (hover: none) { #keyHint { display: none; } }
+  </style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo">Lesson<span>Audio</span><span class="ver">2.2</span></div>
+    <button class="file-btn" id="loadBtn">＋ Load Audio</button>
+    <input type="file" id="fileInput" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac,.mp4,.m4v" />
+  </header>
+
+  <!-- REFERENCE PANEL -->
+  <div id="refPanel">
+    <div id="refHeader">
+      <span id="refToggleIcon">▶</span>
+      <span class="ref-title">Reference Material</span>
+      <button id="refLoadBtn">＋ Add</button>
+      <input type="file" id="refFileInput" accept="image/*,.txt,.md,.pdf,application/pdf" multiple />
+    </div>
+    <div id="refBody">
+      <div id="refTabs"></div>
+      <div id="refToolbar" hidden>
+        <button class="zbtn" id="zOut" title="Zoom out (−)">−</button>
+        <span id="zLabel">100%</span>
+        <button class="zbtn" id="zIn" title="Zoom in (+)">+</button>
+        <button class="zbtn" id="zFit" title="Reset to fit (0)">Fit</button>
+        <div id="pdfNav" hidden>
+          <button class="zbtn" id="pgPrev" title="Previous page">‹</button>
+          <span id="pgInfo">1 / 1</span>
+          <button class="zbtn" id="pgNext" title="Next page">›</button>
+        </div>
+        <span class="spacer"></span>
+        <button class="zbtn" id="zTall" title="Taller / shorter panel">⤢</button>
+      </div>
+      <div id="refContent">
+        <div id="refEmpty">
+          <div class="re-icon">📄</div>
+          <p>Add images, text or PDF files</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="fileInfo"></div>
+
+  <div id="emptyState">
+    <div class="icon">🎧</div>
+    <p>Load an audio file to begin</p>
+    <small>MP3 · WAV · OGG · M4A</small>
+    <small id="iosHint" style="color:#4b5563;font-size:10px;text-align:center;line-height:1.6;max-width:280px;display:none">
+      On iPad: tap Load Audio → Browse → On My iPad<br>or navigate to iCloud Drive / Downloads
+    </small>
+  </div>
+
+  <div id="playerUI" style="display:none">
+    <div id="trackWrap">
+      <canvas id="waveCanvas"></canvas>
+      <div id="loopRegion">
+        <div class="loop-handle" id="handleA"></div>
+        <div class="loop-handle" id="handleB"></div>
+      </div>
+      <div id="playhead"></div>
+    </div>
+
+    <div id="rulerWrap"><canvas id="rulerCanvas"></canvas></div>
+
+    <div id="controls">
+      <button class="ctrl-btn" id="skipBackBtn">⟨⟨</button>
+      <button class="ctrl-btn" id="playBtn">▶</button>
+      <button class="ctrl-btn" id="skipFwdBtn">⟩⟩</button>
+      <button class="ctrl-btn" id="loopToggle" title="Toggle loop">⟳</button>
+      <div id="speedWrap">
+        <label>×</label>
+        <select id="speedSel">
+          <option value="0.25">0.25</option>
+          <option value="0.4">0.40</option>
+          <option value="0.5">0.50</option>
+          <option value="0.6">0.60</option>
+          <option value="0.7">0.70</option>
+          <option value="0.75">0.75</option>
+          <option value="0.8">0.80</option>
+          <option value="0.85">0.85</option>
+          <option value="0.9">0.90</option>
+          <option value="0.95">0.95</option>
+          <option value="1" selected>1.00</option>
+          <option value="1.1">1.10</option>
+          <option value="1.25">1.25</option>
+          <option value="1.5">1.50</option>
+          <option value="1.75">1.75</option>
+          <option value="2">2.00</option>
+        </select>
+      </div>
+      <button class="ctrl-btn active" id="pitchLockBtn" title="Pitch correct">𝄞</button>
+      <div id="timecode">0:00 <span>/ 0:00</span></div>
+    </div>
+
+    <div id="volWrap">
+      <label>VOL</label>
+      <input type="range" id="volSlider" min="0" max="1" step="0.01" value="1" />
+      <div id="volVal">100</div>
+    </div>
+
+    <div id="panels">
+      <div class="panel">
+        <div class="panel-title"><span class="dot dot-green"></span>Loop Region</div>
+        <div id="loopInfo">
+          <div class="loop-pt"><label>A</label><div class="val" id="ptA">--:--</div></div>
+          <div class="loop-pt"><label>B</label><div class="val" id="ptB">--:--</div></div>
+        </div>
+        <div id="loopBtns">
+          <button class="sm-btn" id="setABtn">Set A</button>
+          <button class="sm-btn" id="setBBtn">Set B</button>
+          <button class="sm-btn danger" id="clearLoopBtn">Clear</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span class="dot dot-orange"></span>Bookmarks</div>
+        <div id="bmList"></div>
+        <div id="bmAddRow">
+          <input type="text" id="bmNameInput" placeholder="Bookmark name…" />
+          <button id="bmConfirmBtn">✓</button>
+          <button id="bmCancelBtn">✕</button>
+        </div>
+        <div id="bmFooter">
+          <button id="addBmBtn">＋ Add</button>
+          <button class="bm-io-btn" id="bmExportBtn">↓ Save</button>
+          <button class="bm-io-btn" id="bmImportBtn">↑ Load</button>
+          <input type="file" id="bmFileInput" accept=".txt" />
+        </div>
+        <div id="bmAutoSave"></div>
+      </div>
+    </div>
+
+    <div id="keyHint">
+      <span><span class="key">Space</span> play/pause</span>
+      <span><span class="key">← →</span> skip 5s</span>
+      <span><span class="key">A</span> set loop start</span>
+      <span><span class="key">B</span> set loop end</span>
+      <span><span class="key">L</span> toggle loop</span>
+      <span><span class="key">M</span> add bookmark</span>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ─── LessonAudio 2.2 — standalone ─── */
+
+const state = {
+  audioCtx: null, el: null,
+  objectURL: null, buffer: null, duration: 0,
+  loop: { active: false, a: null, b: null },
+  bookmarks: [], speed: 1, pitchLock: true,
+  bmCounter: 1, rafId: null,
+  filename: '', pendingBmTime: null,
+};
+
+const $ = id => document.getElementById(id);
+
+// Show iOS file navigation hint
+if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
+  const h = $('iosHint'); if (h) h.style.display = 'block';
+}
+const waveCanvas  = $('waveCanvas');
+const rulerCanvas = $('rulerCanvas');
+const waveCtx     = waveCanvas.getContext('2d');
+const rulerCtx    = rulerCanvas.getContext('2d');
+const trackWrap   = $('trackWrap');
+const loopRegion  = $('loopRegion');
+const playhead    = $('playhead');
+const timecode    = $('timecode');
+
+function fmt(s) {
+  if (s == null || isNaN(s)) return '--:--';
+  s = Math.max(0, s);
+  return `${Math.floor(s/60)}:${Math.floor(s%60).toString().padStart(2,'0')}`;
+}
+function parseFmt(str) {
+  const p = str.trim().split(':');
+  if (p.length !== 2) return null;
+  const v = parseInt(p[0],10)*60 + parseFloat(p[1]);
+  return isNaN(v) ? null : v;
+}
+function clamp(v,lo,hi) { return Math.max(lo,Math.min(hi,v)); }
+function timeToPos(t) { return state.duration ? (t/state.duration)*trackWrap.clientWidth : 0; }
+function posToTime(px) { return state.duration ? (px/trackWrap.clientWidth)*state.duration : 0; }
+function currentTime() { return state.el ? state.el.currentTime : 0; }
+
+/* ── Audio context — only needed for waveform decoding ── */
+function ensureCtx() {
+  if (state.audioCtx) return;
+  state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+}
+
+/* ── rAF ── */
+function startRaf() {
+  if (state.rafId !== null) { cancelAnimationFrame(state.rafId); state.rafId = null; }
+  function tick() {
+    const el = state.el;
+    if (!el || el.paused) { state.rafId = null; return; }
+    const ct = el.currentTime;
+    const { loop } = state;
+    if (loop.active && loop.a !== null && loop.b !== null && ct >= loop.b) {
+      el.currentTime = loop.a; state.rafId = requestAnimationFrame(tick); return;
+    }
+    renderPlayhead(ct); renderTimecode(ct);
+    state.rafId = requestAnimationFrame(tick);
+  }
+  state.rafId = requestAnimationFrame(tick);
+}
+function renderPlayhead(ct) {
+  playhead.style.left = (state.duration ? clamp(ct/state.duration,0,1) : 0) * trackWrap.clientWidth + 'px';
+}
+function renderTimecode(ct) {
+  timecode.innerHTML = `${fmt(ct)} <span>/ ${fmt(state.duration)}</span>`;
+}
+
+/* ── File loading ── */
+$('loadBtn').addEventListener('click', () => $('fileInput').click());
+$('fileInput').addEventListener('change', e => {
+  const f = e.target.files[0]; if (f) loadFile(f); e.target.value = '';
+});
+
+async function loadFile(file) {
+  // Stop old playback
+  if (state.el) { state.el.pause(); state.el.src = ''; state.el = null; }
+  if (state.objectURL) { URL.revokeObjectURL(state.objectURL); state.objectURL = null; }
+  if (state.rafId !== null) { cancelAnimationFrame(state.rafId); state.rafId = null; }
+
+  state.filename = file.name;
+  state.buffer   = null;
+
+  // ── Step 1: Set up audio element immediately from blob URL ──
+  // This works on iOS without any arrayBuffer/decode step
+  const url = URL.createObjectURL(file);
+  const el  = new Audio();
+  el.preload = 'auto';
+  el.src     = url;
+  el.volume  = parseFloat($('volSlider').value);
+  el.playbackRate         = state.speed;
+  el.preservesPitch       = state.pitchLock;
+  el.webkitPreservesPitch = state.pitchLock;
+
+  // Wait for iOS to read enough to know the duration
+  await new Promise((res) => {
+    if (el.readyState >= 1) { res(); return; }
+    el.addEventListener('loadedmetadata', res, { once: true });
+    el.addEventListener('error', res, { once: true }); // continue even on error
+  });
+
+  state.duration = el.duration || 0;
+  state.el        = el;
+  state.objectURL = url;
+  state.loop      = { active: false, a: null, b: null };
+  state.bmCounter = 1;
+
+  el.addEventListener('ended', () => {
+    $('playBtn').textContent = '▶';
+    if (state.rafId !== null) { cancelAnimationFrame(state.rafId); state.rafId = null; }
+    renderPlayhead(0); renderTimecode(0);
+  });
+
+  // Show player UI right away — don't wait for waveform
+  $('loopToggle').classList.remove('active');
+  $('emptyState').style.display = 'none';
+  $('playerUI').style.display   = 'block';
+
+  const fi = $('fileInfo');
+  fi.textContent = `${file.name}  ·  ${fmt(state.duration)}  ·  ${(file.size/1024/1024).toFixed(1)} MB`;
+  fi.classList.add('visible');
+
+  loadBookmarksFromStorage();
+
+  // Draw ruler now (no waveform yet)
+  requestAnimationFrame(() => {
+    drawRuler();
+    updateLoopUI(); renderBookmarks();
+    renderPlayhead(0); renderTimecode(0);
+  });
+
+  // ── Step 2: Decode waveform in the background ──
+  // Uses FileReader (more reliable on iOS than file.arrayBuffer())
+  try {
+    ensureCtx();
+    const ab = await new Promise((res, rej) => {
+      const reader = new FileReader();
+      reader.onload  = e => res(e.target.result);
+      reader.onerror = rej;
+      reader.readAsArrayBuffer(file);
+    });
+    const audioBuf = await new Promise((res, rej) => {
+      state.audioCtx.decodeAudioData(ab, res, rej);
+    });
+    // Only update if this is still the same file
+    if (state.filename === file.name && state.el === el) {
+      state.buffer   = audioBuf;
+      state.duration = audioBuf.duration;
+      requestAnimationFrame(() => {
+        drawWaveform(audioBuf); drawRuler();
+        updateLoopUI(); renderBookmarks();
+        renderPlayhead(currentTime()); renderTimecode(currentTime());
+      });
+    }
+  } catch(e) {
+    // Waveform decode failed — audio still plays fine, just no waveform
+    console.warn('Waveform decode failed:', e);
+  }
+}
+
+/* ── Play / Pause ── */
+function togglePlay() {
+  if (!state.el) return;
+  if (state.el.paused) {
+    state.el.play().catch(()=>{});
+    $('playBtn').textContent = '⏸';
+    startRaf();
+  } else {
+    state.el.pause();
+    $('playBtn').textContent = '▶';
+    if (state.rafId !== null) { cancelAnimationFrame(state.rafId); state.rafId = null; }
+    renderPlayhead(state.el.currentTime); renderTimecode(state.el.currentTime);
+  }
+}
+
+function seekTo(t) {
+  if (!state.el) return;
+  state.el.currentTime = clamp(t, 0, state.duration);
+  renderPlayhead(state.el.currentTime); renderTimecode(state.el.currentTime);
+}
+
+$('playBtn').addEventListener('click', togglePlay);
+$('skipBackBtn').addEventListener('click', () => seekTo(currentTime() - 5));
+$('skipFwdBtn').addEventListener('click',  () => seekTo(currentTime() + 5));
+
+$('speedSel').addEventListener('change', e => {
+  state.speed = parseFloat(e.target.value);
+  if (state.el) state.el.playbackRate = state.speed;
+});
+
+$('pitchLockBtn').addEventListener('click', () => {
+  state.pitchLock = !state.pitchLock;
+  $('pitchLockBtn').classList.toggle('active', state.pitchLock);
+  if (state.el) {
+    state.el.preservesPitch = state.pitchLock;
+    state.el.webkitPreservesPitch = state.pitchLock;
+  }
+});
+
+$('volSlider').addEventListener('input', e => {
+  const v = parseFloat(e.target.value);
+  if (state.el) state.el.volume = v;
+  $('volVal').textContent = Math.round(v * 100);
+});
+
+/* ── Loop ── */
+$('loopToggle').addEventListener('click', () => {
+  state.loop.active = !state.loop.active;
+  $('loopToggle').classList.toggle('active', state.loop.active);
+  updateLoopUI();
+});
+$('setABtn').addEventListener('click', () => {
+  const ct = currentTime(); state.loop.a = ct;
+  if (state.loop.b !== null && ct >= state.loop.b) state.loop.b = null;
+  updateLoopUI();
+});
+$('setBBtn').addEventListener('click', () => {
+  const ct = currentTime(); state.loop.b = ct;
+  if (state.loop.a !== null && ct <= state.loop.a) state.loop.a = null;
+  updateLoopUI();
+});
+$('clearLoopBtn').addEventListener('click', () => {
+  state.loop = { active: false, a: null, b: null };
+  $('loopToggle').classList.remove('active');
+  updateLoopUI();
+});
+function updateLoopUI() {
+  const { a, b } = state.loop;
+  $('ptA').textContent = a !== null ? fmt(a) : '--:--';
+  $('ptB').textContent = b !== null ? fmt(b) : '--:--';
+  if (a !== null && b !== null) {
+    loopRegion.style.display = 'block';
+    loopRegion.style.left  = timeToPos(a) + 'px';
+    loopRegion.style.width = (timeToPos(b) - timeToPos(a)) + 'px';
+  } else { loopRegion.style.display = 'none'; }
+}
+
+/* ── Waveform touch + mouse seek ── */
+function getEventX(e) {
+  if (e.touches) return e.touches[0].clientX;
+  return e.clientX;
+}
+
+let seekActive = false;
+function startSeek(e) {
+  if (e.target.classList.contains('loop-handle') || e.target.classList.contains('bm-pin')) return;
+  seekActive = true; doSeek(e);
+}
+function doSeek(e) {
+  if (!state.el || !seekActive) return;
+  const rect = trackWrap.getBoundingClientRect();
+  seekTo(posToTime(clamp(getEventX(e) - rect.left, 0, rect.width)));
+}
+function endSeek() { seekActive = false; }
+
+trackWrap.addEventListener('mousedown',  startSeek);
+trackWrap.addEventListener('touchstart', startSeek, { passive: true });
+document.addEventListener('mousemove',  e => { if (seekActive) doSeek(e); });
+document.addEventListener('touchmove',  e => { if (seekActive) doSeek(e); }, { passive: true });
+document.addEventListener('mouseup',    endSeek);
+document.addEventListener('touchend',   endSeek);
+
+/* ── Loop handle drag (touch + mouse) ── */
+let draggingHandle = null;
+function startHandleDrag(e, which) {
+  draggingHandle = which; e.stopPropagation();
+  if (e.cancelable) e.preventDefault();
+}
+function moveHandle(e) {
+  if (!draggingHandle) return;
+  const rect = trackWrap.getBoundingClientRect();
+  const t = posToTime(clamp(getEventX(e) - rect.left, 0, rect.width));
+  if (draggingHandle === 'a') {
+    state.loop.a = t;
+    if (state.loop.b !== null && t >= state.loop.b) state.loop.b = null;
+  } else {
+    state.loop.b = t;
+    if (state.loop.a !== null && t <= state.loop.a) state.loop.a = null;
+  }
+  updateLoopUI();
+}
+$('handleA').addEventListener('mousedown',  e => startHandleDrag(e, 'a'));
+$('handleA').addEventListener('touchstart', e => startHandleDrag(e, 'a'), { passive: false });
+$('handleB').addEventListener('mousedown',  e => startHandleDrag(e, 'b'));
+$('handleB').addEventListener('touchstart', e => startHandleDrag(e, 'b'), { passive: false });
+document.addEventListener('mousemove',  moveHandle);
+document.addEventListener('touchmove',  moveHandle, { passive: true });
+document.addEventListener('mouseup',    () => { draggingHandle = null; });
+document.addEventListener('touchend',   () => { draggingHandle = null; });
+
+/* ══ BOOKMARKS ══ */
+// Inline input instead of prompt() — works on iOS
+$('addBmBtn').addEventListener('click', () => {
+  if (!state.el) return;
+  state.pendingBmTime = currentTime();
+  $('bmNameInput').value = `Mark ${state.bmCounter}`;
+  $('bmAddRow').classList.add('visible');
+  $('bmNameInput').focus();
+  $('bmNameInput').select();
+});
+$('bmConfirmBtn').addEventListener('click', confirmBm);
+$('bmCancelBtn').addEventListener('click', () => {
+  $('bmAddRow').classList.remove('visible');
+  state.pendingBmTime = null;
+});
+$('bmNameInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') confirmBm();
+  if (e.key === 'Escape') $('bmCancelBtn').click();
+});
+function confirmBm() {
+  const label = $('bmNameInput').value.trim() || `Mark ${state.bmCounter}`;
+  state.bookmarks.push({ id: Date.now(), time: state.pendingBmTime, label });
+  state.bookmarks.sort((a,b) => a.time - b.time);
+  state.bmCounter++;
+  $('bmAddRow').classList.remove('visible');
+  state.pendingBmTime = null;
+  renderBookmarks();
+  saveBookmarksToStorage();
+}
+
+function renderBookmarks() {
+  $('bmList').innerHTML = '';
+  trackWrap.querySelectorAll('.bm-pin').forEach(el => el.remove());
+  state.bookmarks.forEach(bm => {
+    const item = document.createElement('div');
+    item.className = 'bm-item';
+    item.innerHTML = `
+      <div class="bm-color"></div>
+      <div class="bm-time">${fmt(bm.time)}</div>
+      <div class="bm-name">${bm.label}</div>
+      <div class="bm-del" data-id="${bm.id}">✕</div>`;
+    item.addEventListener('click', e => {
+      if (e.target.classList.contains('bm-del')) {
+        state.bookmarks = state.bookmarks.filter(b => b.id !== bm.id);
+        renderBookmarks(); saveBookmarksToStorage();
+      } else { seekTo(bm.time); }
+    });
+    $('bmList').appendChild(item);
+    if (state.duration) {
+      const pin = document.createElement('div');
+      pin.className = 'bm-pin';
+      pin.style.left = timeToPos(bm.time) + 'px';
+      pin.setAttribute('data-label', bm.label);
+      pin.title = `${bm.label} – ${fmt(bm.time)}`;
+      pin.addEventListener('click', e => { e.stopPropagation(); seekTo(bm.time); });
+      trackWrap.appendChild(pin);
+    }
+  });
+}
+
+/* ── Bookmark persistence ── */
+const LS_PREFIX = 'lessonaudio_bm_';
+function storageKey() { return LS_PREFIX + state.filename; }
+function saveBookmarksToStorage() {
+  if (!state.filename) return;
+  try {
+    localStorage.setItem(storageKey(), JSON.stringify(state.bookmarks));
+    const el = $('bmAutoSave');
+    el.textContent = '● auto-saved'; el.classList.add('saved');
+    setTimeout(() => { el.textContent = ''; el.classList.remove('saved'); }, 1800);
+  } catch(e) {}
+}
+function loadBookmarksFromStorage() {
+  state.bookmarks = []; state.bmCounter = 1;
+  if (!state.filename) return;
+  try {
+    const raw = localStorage.getItem(storageKey());
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        state.bookmarks = parsed;
+        const maxN = state.bookmarks.reduce((m,b) => {
+          const n = parseInt(b.label.replace(/\D/g,''));
+          return isNaN(n) ? m : Math.max(m, n);
+        }, 0);
+        state.bmCounter = maxN + 1;
+      }
+    }
+  } catch(e) {}
+}
+
+/* ── Bookmark export ── */
+$('bmExportBtn').addEventListener('click', () => {
+  if (!state.bookmarks.length) { alert('No bookmarks to save.'); return; }
+  const lines = state.bookmarks.map(b => `${fmt(b.time)}\t${b.label}`);
+  const blob  = new Blob([`# LessonAudio bookmarks — ${state.filename}\n` + lines.join('\n')], { type: 'text/plain' });
+  const a     = document.createElement('a');
+  a.href      = URL.createObjectURL(blob);
+  a.download  = state.filename.replace(/\.[^.]+$/, '') + '_bookmarks.txt';
+  a.click(); URL.revokeObjectURL(a.href);
+});
+
+/* ── Bookmark import ── */
+$('bmImportBtn').addEventListener('click', () => $('bmFileInput').click());
+$('bmFileInput').addEventListener('change', e => {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const imported = [];
+    for (const line of ev.target.result.split('\n')) {
+      if (line.startsWith('#') || !line.trim()) continue;
+      const tab = line.indexOf('\t');
+      const timeStr = tab >= 0 ? line.slice(0, tab).trim() : line.trim();
+      const label   = tab >= 0 ? line.slice(tab+1).trim() : 'Mark';
+      const t = parseFmt(timeStr);
+      if (t !== null) imported.push({ id: Date.now()+Math.random(), time: t, label });
+    }
+    if (!imported.length) { alert('No valid bookmarks found.'); return; }
+    state.bookmarks = imported.sort((a,b) => a.time - b.time);
+    state.bmCounter = state.bookmarks.length + 1;
+    renderBookmarks(); saveBookmarksToStorage();
+  };
+  reader.readAsText(file); e.target.value = '';
+});
+
+/* ══════════════════════════════════════
+   REFERENCE PANEL  (images, text, PDF — all with zoom)
+══════════════════════════════════════ */
+const refState = {
+  items: [],   // [{ id, name, type: 'image'|'text'|'pdf'|'error', content, zoom, scroll, pdfDoc?, pdfSizes? }]
+  active: null,
+};
+// What's currently on screen in #refContent (null item = nothing zoomable)
+let refView = { item: null };
+
+const REF_PAD       = 28;                       // #refContent horizontal/vertical padding total
+const ZOOM_STEPS    = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5, 6, 8];
+const ZOOM_LIMITS   = { image: [0.25, 8], text: [0.5, 4], pdf: [0.25, 4] };
+const TEXT_BASE_PX  = 12;
+const PDF_MAX_PIXELS = 10e6;                    // per-canvas cap (iOS Safari limits canvas memory)
+
+function openRefPanel() {
+  $('refBody').classList.add('open');
+  $('refToggleIcon').classList.add('open');
+}
+
+// Toggle open/close
+$('refHeader').addEventListener('click', e => {
+  if (e.target === $('refLoadBtn') || e.target === $('refFileInput')) return;
+  const isOpen = $('refBody').classList.toggle('open');
+  $('refToggleIcon').classList.toggle('open', isOpen);
+});
+
+// Load files button
+$('refLoadBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  $('refFileInput').click();
+});
+
+$('refFileInput').addEventListener('change', e => {
+  openRefPanel();                       // open first so sizes can be measured
+  Array.from(e.target.files).forEach(loadRefFile);
+  e.target.value = '';
+});
+
+/* ── pdf.js (loaded from jsDelivr on first PDF; pinned version, legacy build for older Safari) ── */
+const PDFJS_BASE = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/';
+let pdfjsPromise = null;
+function getPdfJs() {
+  if (!pdfjsPromise) {
+    pdfjsPromise = (async () => {
+      const lib = await import(PDFJS_BASE + 'legacy/build/pdf.min.mjs');
+      // A Worker can't be started from another origin, so fetch the worker script and run it from a blob: URL
+      const src = await (await fetch(PDFJS_BASE + 'legacy/build/pdf.worker.min.mjs')).text();
+      lib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+      return lib;
+    })().catch(err => { pdfjsPromise = null; throw err; });   // allow a retry if the network was down
+  }
+  return pdfjsPromise;
+}
+const pdfOpts = () => ({
+  cMapUrl: PDFJS_BASE + 'cmaps/', cMapPacked: true,
+  standardFontDataUrl: PDFJS_BASE + 'standard_fonts/',
+  wasmUrl: PDFJS_BASE + 'wasm/', iccUrl: PDFJS_BASE + 'iccs/',
+  isEvalSupported: false,
+});
+
+const isPdfFile   = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+const isImageFile = f => f.type.startsWith('image/');
+const isTextFile  = f => f.type === 'text/plain' || /\.(txt|md)$/i.test(f.name);
+
+function addRefItem(item) {
+  refState.items.push(item);
+  showRefItem(item.id);
+}
+
+async function loadRefFile(file) {
+  const base = { id: Date.now() + Math.random(), name: file.name, zoom: 1, scroll: null };
+  if (isImageFile(file)) {
+    addRefItem({ ...base, type: 'image', content: URL.createObjectURL(file) });
+  } else if (isPdfFile(file)) {
+    let task = null;
+    try {
+      const lib  = await getPdfJs();
+      const data = new Uint8Array(await file.arrayBuffer());
+      task = lib.getDocument({ ...pdfOpts(), data });
+      const doc = await task.promise;
+      const pdfSizes = await Promise.all(Array.from({ length: doc.numPages }, (_, i) =>
+        doc.getPage(i + 1).then(p => { const v = p.getViewport({ scale: 1 }); return { w: v.width, h: v.height }; })));
+      addRefItem({ ...base, type: 'pdf', pdfDoc: doc, pdfTask: task, pdfSizes });
+    } catch (err) {
+      console.error('PDF load failed', err);
+      if (task) task.destroy();
+      const why = err && err.name === 'PasswordException' ? 'it is password-protected' : (err && err.message) || 'unknown error';
+      addRefItem({ ...base, type: 'error', content: `Couldn't open this PDF (${why}).` });
+    }
+  } else {
+    const reader = new FileReader();
+    reader.onload = ev => addRefItem({ ...base, type: 'text', content: ev.target.result });
+    reader.readAsText(file);
+  }
+}
+
+function renderRefTabs() {
+  const tabs = $('refTabs');
+  tabs.innerHTML = '';
+  refState.items.forEach(item => {
+    const tab = document.createElement('div');
+    tab.className = 'ref-tab' + (item.id === refState.active ? ' active' : '');
+    const label = document.createElement('span');
+    label.textContent = item.name;                 // textContent: filenames may contain < or &
+    const del = document.createElement('span');
+    del.className = 'ref-tab-del';
+    del.dataset.id = item.id;
+    del.textContent = '✕';
+    tab.append(label, del);
+    tab.addEventListener('click', e => {
+      if (e.target.classList.contains('ref-tab-del')) {
+        removeRefItem(item.id);
+      } else {
+        // Update active + tab highlight + content — no recursive renderRefTabs
+        refState.active = item.id;
+        $('refTabs').querySelectorAll('.ref-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        renderRefContent();
+      }
+    });
+    tabs.appendChild(tab);
+  });
+}
+
+/* ── Tear down whatever is on screen (remember scroll, stop PDF work) ── */
+function teardownRefView() {
+  const v = refView;
+  if (v.item) {
+    const c = $('refContent');
+    v.item.scroll = { t: c.scrollTop, l: c.scrollLeft };
+  }
+  if (v.pdf) {
+    v.pdf.dead = true;
+    v.pdf.io.disconnect();
+    v.pdf.tasks.forEach(t => { try { t.cancel(); } catch (_) {} });
+    clearTimeout(v.pdf.timer);
+  }
+  refView = { item: null };
+}
+
+// Renders only the content area for the currently active item
+function renderRefContent() {
+  const c = $('refContent');
+  teardownRefView();
+  const item = refState.items.find(i => i.id === refState.active);
+  if (!item) { showRefEmpty(); updateRefToolbar(); return; }
+
+  c.classList.add('has-item');
+  c.replaceChildren();
+  c.scrollTop = 0; c.scrollLeft = 0;
+
+  if (item.type === 'image') {
+    const stage = document.createElement('div'); stage.className = 'zstage';
+    const img = new Image();
+    img.className = 'zimg'; img.alt = item.name; img.draggable = false;
+    img.onload = () => applyRefZoom();
+    img.src = item.content;
+    stage.appendChild(img); c.appendChild(stage);
+    refView = { item, kind: 'image', el: img, pendingRestore: true };
+  } else if (item.type === 'text') {
+    const stage = document.createElement('div'); stage.className = 'zstage ztext';
+    const pre = document.createElement('pre');
+    pre.textContent = item.content;
+    stage.appendChild(pre); c.appendChild(stage);
+    refView = { item, kind: 'text', el: pre, pendingRestore: true };
+  } else if (item.type === 'pdf') {
+    refView = { item, kind: 'pdf', pdf: buildPdfView(item, c), pendingRestore: true };
+  } else {
+    const msg = document.createElement('div');
+    msg.className = 'ref-error'; msg.textContent = item.content;
+    c.appendChild(msg);
+  }
+  updateRefToolbar();
+  applyRefZoom();
+}
+
+function showRefItem(id) {
+  refState.active = id;
+  renderRefTabs();      // rebuild tabs with correct active state
+  renderRefContent();   // show the content
+}
+
+function removeRefItem(id) {
+  const item = refState.items.find(i => i.id === id);
+  if (item && refView.item === item) teardownRefView();
+  if (item && item.type === 'image') URL.revokeObjectURL(item.content);
+  if (item && item.pdfTask) item.pdfTask.destroy();   // frees the worker + document
+  refState.items = refState.items.filter(i => i.id !== id);
+  if (refState.active === id) {
+    refState.active = refState.items.length ? refState.items[refState.items.length - 1].id : null;
+  }
+  renderRefTabs();
+  renderRefContent();
+}
+
+function showRefEmpty() {
+  const c = $('refContent');
+  c.classList.remove('has-item', 'pannable', 'panning');
+  c.innerHTML = `
+    <div id="refEmpty">
+      <div class="re-icon">📄</div>
+      <p>Add images, text or PDF files to reference while teaching</p>
+    </div>`;
+}
+
+/* ══════════════════════════════════════
+   ZOOM
+   zoom = 1 is "fit": image fits the panel (never upscaled past 1:1),
+   PDF fits the panel width, text is 12px.
+══════════════════════════════════════ */
+function applyRefZoom() {
+  const v = refView;
+  if (!v.item) return;
+  const c = $('refContent');
+  if (c.clientWidth === 0) return;               // panel collapsed — ResizeObserver re-runs us when it opens
+  const z = v.item.zoom;
+
+  if (v.kind === 'image') {
+    const img = v.el;
+    if (!img.naturalWidth) return;               // onload will call back
+    const base = Math.min(1, (c.clientWidth - REF_PAD) / img.naturalWidth, (c.clientHeight - REF_PAD) / img.naturalHeight);
+    img.style.width  = img.naturalWidth  * base * z + 'px';
+    img.style.height = img.naturalHeight * base * z + 'px';
+  } else if (v.kind === 'text') {
+    v.el.style.fontSize = TEXT_BASE_PX * z + 'px';
+  } else if (v.kind === 'pdf') {
+    layoutPdf(v.pdf, c, z);                      // old canvases just stretch (CSS) until…
+    schedulePdfRender(v.pdf, 140);               // …zooming settles and visible pages re-render sharp
+  }
+
+  if (v.pendingRestore) {
+    v.pendingRestore = false;
+    if (v.item.scroll) { c.scrollTop = v.item.scroll.t; c.scrollLeft = v.item.scroll.l; }
+  }
+  c.classList.toggle('pannable', v.kind !== 'text' && (c.scrollWidth > c.clientWidth || c.scrollHeight > c.clientHeight));
+  updateRefToolbar();
+}
+
+function setRefZoom(z, anchor) {
+  const v = refView;
+  if (!v.item || !v.kind) return;
+  const [lo, hi] = ZOOM_LIMITS[v.item.type];
+  z = clamp(z, lo, hi);
+  if (Math.abs(z - v.item.zoom) < 1e-6) return;
+  const c = $('refContent'), r = c.getBoundingClientRect();
+  const ax = anchor ? anchor.x - r.left : c.clientWidth / 2;
+  const ay = anchor ? anchor.y - r.top  : c.clientHeight / 2;
+  const fx = (c.scrollLeft + ax) / Math.max(1, c.scrollWidth);
+  const fy = (c.scrollTop  + ay) / Math.max(1, c.scrollHeight);
+  v.item.zoom = z;
+  applyRefZoom();
+  c.scrollLeft = fx * c.scrollWidth  - ax;       // keep the point under the cursor/centre fixed
+  c.scrollTop  = fy * c.scrollHeight - ay;
+}
+
+function stepRefZoom(dir, anchor) {
+  if (!refView.item || !refView.kind) return;
+  const z = refView.item.zoom, eps = 1e-3;
+  const next = dir > 0 ? ZOOM_STEPS.find(s => s > z + eps) : [...ZOOM_STEPS].reverse().find(s => s < z - eps);
+  if (next !== undefined) setRefZoom(next, anchor);
+}
+
+function updateRefToolbar() {
+  const item = refView.item;
+  const ok = !!(item && refView.kind);
+  $('refToolbar').hidden = !ok;
+  if (!ok) return;
+  $('zLabel').textContent = Math.round(item.zoom * 100) + '%';
+  $('pdfNav').hidden = refView.kind !== 'pdf';
+  if (refView.kind === 'pdf') updatePdfPageInfo();
+}
+
+$('zIn').addEventListener('click',  () => stepRefZoom(+1));
+$('zOut').addEventListener('click', () => stepRefZoom(-1));
+$('zFit').addEventListener('click', () => { setRefZoom(1); $('refContent').scrollLeft = 0; });
+$('zTall').addEventListener('click', () => {
+  const c = $('refContent'), tall = c.dataset.tall === '1';
+  c.style.height = tall ? '360px' : Math.round(window.innerHeight * 0.8) + 'px';
+  c.dataset.tall = tall ? '0' : '1';
+});
+
+// Ctrl/Cmd + wheel (and trackpad pinch, which arrives as ctrl+wheel) zooms around the cursor
+$('refContent').addEventListener('wheel', e => {
+  if (!(e.ctrlKey || e.metaKey) || !refView.kind) return;
+  e.preventDefault();
+  const d = clamp(e.deltaMode === 0 ? e.deltaY : e.deltaY * 30, -40, 40);
+  setRefZoom(refView.item.zoom * Math.exp(-d * 0.0075), { x: e.clientX, y: e.clientY });
+}, { passive: false });
+
+// Double-click toggles fit ↔ 200% (images/PDF)
+$('refContent').addEventListener('dblclick', e => {
+  if (!refView.kind || refView.kind === 'text') return;
+  setRefZoom(refView.item.zoom === 1 ? 2 : 1, { x: e.clientX, y: e.clientY });
+});
+
+// Drag to pan (images/PDF)
+(() => {
+  const c = $('refContent');
+  let drag = null;
+  c.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || !c.classList.contains('pannable')) return;
+    const r = c.getBoundingClientRect();
+    if (e.clientX > r.left + c.clientWidth || e.clientY > r.top + c.clientHeight) return;   // scrollbar / resize grip
+    drag = { x: e.clientX, y: e.clientY, l: c.scrollLeft, t: c.scrollTop };
+    c.setPointerCapture(e.pointerId);
+    c.classList.add('panning');
+  });
+  c.addEventListener('pointermove', e => {
+    if (!drag) return;
+    c.scrollLeft = drag.l - (e.clientX - drag.x);
+    c.scrollTop  = drag.t - (e.clientY - drag.y);
+  });
+  const end = () => { drag = null; c.classList.remove('panning'); };
+  c.addEventListener('pointerup', end);
+  c.addEventListener('pointercancel', end);
+})();
+
+// Touch: two-finger pinch zoom, double-tap fit ↔ 200% (one finger scrolls natively)
+(() => {
+  const c = $('refContent');
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const mid  = t => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
+  let pinch = null, start = null, lastTap = null;
+  c.addEventListener('touchstart', e => {
+    if (e.touches.length === 2 && refView.kind) {
+      pinch = { d: dist(e.touches), z: refView.item.zoom }; start = null;
+    } else if (e.touches.length === 1) {
+      pinch = null; start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }
+  }, { passive: true });
+  c.addEventListener('touchmove', e => {
+    if (start && e.touches.length === 1 && Math.hypot(e.touches[0].clientX - start.x, e.touches[0].clientY - start.y) > 10) start = null;   // it's a scroll, not a tap
+    if (!pinch || e.touches.length !== 2 || !refView.kind) return;
+    e.preventDefault();
+    setRefZoom(pinch.z * dist(e.touches) / pinch.d, mid(e.touches));
+  }, { passive: false });
+  c.addEventListener('touchend', e => {
+    if (e.touches.length < 2) pinch = null;
+    if (e.touches.length !== 0 || !start || !refView.kind || refView.kind === 'text') return;
+    const now = Date.now(), p = { x: start.x, y: start.y };
+    start = null;
+    if (lastTap && now - lastTap.t < 320 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 30) {
+      e.preventDefault();                          // stop the synthesized dblclick from toggling twice
+      lastTap = null;
+      setRefZoom(refView.item.zoom === 1 ? 2 : 1, p);
+    } else lastTap = { t: now, x: p.x, y: p.y };
+  }, { passive: false });
+  c.addEventListener('gesturestart', e => e.preventDefault());   // Safari: pinching the panel must not zoom the whole page
+})();
+
+// + / − / 0 while the pointer is over the reference panel
+let refHover = false;
+$('refPanel').addEventListener('mouseenter', () => refHover = true);
+$('refPanel').addEventListener('mouseleave', () => refHover = false);
+document.addEventListener('keydown', e => {
+  if (!refHover || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+  if (e.key === '+' || e.key === '=') { e.preventDefault(); stepRefZoom(+1); }
+  else if (e.key === '-' || e.key === '_') { e.preventDefault(); stepRefZoom(-1); }
+  else if (e.key === '0') { e.preventDefault(); $('zFit').click(); }
+});
+
+// Re-fit when the panel is resized, opened, or the window changes size
+(() => {
+  let t;
+  new ResizeObserver(() => { clearTimeout(t); t = setTimeout(applyRefZoom, 60); }).observe($('refContent'));
+})();
+
+/* ══════════════════════════════════════
+   PDF VIEW  (lazy-rendered canvases)
+══════════════════════════════════════ */
+function buildPdfView(item, c) {
+  const stage = document.createElement('div');
+  stage.className = 'pdf-stage';
+  const wrappers = item.pdfSizes.map((_, i) => {
+    const w = document.createElement('div');
+    w.className = 'pdf-page'; w.dataset.page = i;
+    stage.appendChild(w);
+    return w;
+  });
+  c.appendChild(stage);
+
+  const pv = { item, stage, wrappers, scale: 1, visible: new Set(), tasks: new Map(), dead: false, timer: null, io: null };
+  pv.io = new IntersectionObserver(entries => {
+    for (const en of entries) {
+      const i = +en.target.dataset.page;
+      if (en.isIntersecting) { pv.visible.add(i); renderPdfPage(pv, i); }
+      else {                                    // free memory for pages that scrolled far away
+        pv.visible.delete(i);
+        const t = pv.tasks.get(i); if (t) { try { t.cancel(); } catch (_) {} pv.tasks.delete(i); }
+        en.target.replaceChildren(); en.target._key = null;
+      }
+    }
+  }, { root: c, rootMargin: '300px 0px' });
+  wrappers.forEach(w => pv.io.observe(w));
+  return pv;
+}
+
+function layoutPdf(pv, c, zoom) {
+  const sizes = pv.item.pdfSizes;
+  const maxW = Math.max(...sizes.map(s => s.w));
+  pv.scale = ((c.clientWidth - REF_PAD) / maxW) * zoom;
+  sizes.forEach((sz, i) => {
+    pv.wrappers[i].style.width  = sz.w * pv.scale + 'px';
+    pv.wrappers[i].style.height = sz.h * pv.scale + 'px';
+  });
+  pv.stage.style.width = maxW * pv.scale + 'px';
+  pv.laidOut = true;
+}
+
+function schedulePdfRender(pv, delay) {
+  const run = () => { if (!pv.dead) pv.visible.forEach(i => renderPdfPage(pv, i)); };
+  if (!delay) { run(); return; }
+  clearTimeout(pv.timer);
+  pv.timer = setTimeout(run, delay);
+}
+
+async function renderPdfPage(pv, i) {
+  if (!pv.laidOut) return;                      // panel not measured yet; the settle timer will catch up
+  const w = pv.wrappers[i], sz = pv.item.pdfSizes[i];
+  let out = window.devicePixelRatio || 1;
+  const px = (sz.w * pv.scale * out) * (sz.h * pv.scale * out);
+  if (px > PDF_MAX_PIXELS) out *= Math.sqrt(PDF_MAX_PIXELS / px);
+  const key = pv.scale.toFixed(4) + '@' + out.toFixed(3);
+  if (w._key === key) return;
+  w._key = key;
+  const prev = pv.tasks.get(i); if (prev) { try { prev.cancel(); } catch (_) {} }
+  try {
+    const page = await pv.item.pdfDoc.getPage(i + 1);
+    if (pv.dead || w._key !== key) return;
+    const viewport = page.getViewport({ scale: pv.scale * out });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
+    const task = page.render({ canvasContext: canvas.getContext('2d'), viewport });
+    pv.tasks.set(i, task);
+    await task.promise;
+    if (pv.dead || w._key !== key) return;
+    w.replaceChildren(canvas);                  // swap in the sharp canvas (old one stayed visible until now)
+  } catch (err) {
+    if (err && err.name === 'RenderingCancelledException') { return; }
+    if (w._key === key) w._key = null;
+    console.error('PDF page render failed', i + 1, err);
+  }
+}
+
+function currentPdfPage() {
+  const pv = refView.pdf, c = $('refContent');
+  const probe = c.scrollTop + c.clientHeight / 3;
+  let cur = 0;
+  for (let i = 0; i < pv.wrappers.length; i++) { if (pv.wrappers[i].offsetTop <= probe) cur = i; else break; }
+  return cur;
+}
+function updatePdfPageInfo() {
+  if (!refView.pdf) return;
+  $('pgInfo').textContent = `${currentPdfPage() + 1} / ${refView.pdf.wrappers.length}`;
+}
+function goPdfPage(delta) {
+  const pv = refView.pdf; if (!pv) return;
+  const i = clamp(currentPdfPage() + delta, 0, pv.wrappers.length - 1);
+  $('refContent').scrollTo({ top: pv.wrappers[i].offsetTop - REF_PAD / 2, behavior: 'smooth' });
+}
+$('pgPrev').addEventListener('click', () => goPdfPage(-1));
+$('pgNext').addEventListener('click', () => goPdfPage(+1));
+(() => {
+  let raf = 0;
+  $('refContent').addEventListener('scroll', () => {
+    if (refView.kind !== 'pdf' || raf) return;
+    raf = requestAnimationFrame(() => { raf = 0; updatePdfPageInfo(); });
+  });
+})();
+
+// Drop images / text / PDFs onto the reference panel content area
+$('refContent').addEventListener('dragover', e => { e.preventDefault(); e.stopPropagation(); });
+$('refContent').addEventListener('drop', e => {
+  e.preventDefault(); e.stopPropagation();
+  openRefPanel();
+  Array.from(e.dataTransfer.files).forEach(f => {
+    if (isImageFile(f) || isPdfFile(f) || isTextFile(f)) loadRefFile(f);
+  });
+});
+
+/* ══ WAVEFORM ══ */
+function drawWaveform(buf) {
+  const W = trackWrap.clientWidth || 360, H = trackWrap.clientHeight || 100;
+  waveCanvas.width = W; waveCanvas.height = H;
+  const data = buf.getChannelData(0), step = Math.ceil(data.length/W), mid = H/2;
+  waveCtx.clearRect(0,0,W,H);
+  for (let x = 0; x < W; x++) {
+    let max = 0;
+    for (let s = 0; s < step; s++) { const v = Math.abs(data[x*step+s]||0); if (v>max) max=v; }
+    const h = max*mid*0.9;
+    const g = waveCtx.createLinearGradient(x,mid-h,x,mid+h);
+    g.addColorStop(0,'rgba(0,229,160,0.9)'); g.addColorStop(0.5,'rgba(0,150,255,0.7)'); g.addColorStop(1,'rgba(0,229,160,0.9)');
+    waveCtx.fillStyle = g; waveCtx.fillRect(x,mid-h,1,h*2||1);
+  }
+}
+function drawRuler() {
+  if (!state.duration) return;
+  const W = rulerCanvas.parentElement.clientWidth || 360;
+  rulerCanvas.width = W; rulerCanvas.height = 20;
+  rulerCtx.clearRect(0,0,W,20);
+  rulerCtx.font = '10px DM Mono, Courier New, monospace'; rulerCtx.textAlign = 'center';
+  const targets = [1,2,5,10,15,30,60,120,300];
+  let interval = targets[targets.length-1];
+  for (const t of targets) { if (W/(state.duration/t) >= 40) { interval=t; break; } }
+  for (let s = 0; s <= state.duration; s += interval) {
+    const x = (s/state.duration)*W;
+    rulerCtx.fillStyle = '#3a3f4d'; rulerCtx.fillRect(x,0,1,7);
+    rulerCtx.fillStyle = '#6b7280'; rulerCtx.fillText(fmt(s),x,18);
+  }
+}
+
+/* ── Keyboard shortcuts ── */
+document.addEventListener('keydown', e => {
+  if (!state.el) return;
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.key === ' ')          { e.preventDefault(); togglePlay(); }
+  if (e.key === 'ArrowLeft')  { e.preventDefault(); seekTo(currentTime()-5); }
+  if (e.key === 'ArrowRight') { e.preventDefault(); seekTo(currentTime()+5); }
+  if (e.key === 'a'||e.key === 'A') $('setABtn').click();
+  if (e.key === 'b'||e.key === 'B') $('setBBtn').click();
+  if (e.key === 'm'||e.key === 'M') $('addBmBtn').click();
+  if (e.key === 'l'||e.key === 'L') $('loopToggle').click();
+});
+
+/* ── Resize ── */
+new ResizeObserver(() => {
+  if (state.buffer) {
+    drawWaveform(state.buffer); drawRuler();
+    updateLoopUI(); renderBookmarks();
+    renderPlayhead(currentTime()); renderTimecode(currentTime());
+  }
+}).observe(trackWrap);
+</script>
+</body>
+</html>
